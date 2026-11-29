@@ -2,7 +2,7 @@
 
 A supervised learning web app that gives a loan eligibility decision **and** a plain-language explanation of exactly which factors drove it. Built for **INT395: Supervised Learning**.
 
-[Live demo](#) — add your deployed URL here once published.
+[Live demo](#) —
 
 ## What it does
 
@@ -135,4 +135,3 @@ Point the host at this repo with the Dockerfile as the build method.
 ## Citation
 
 `loans_full_schema` dataset, distributed via the `openintro` R package (Çetinkaya-Rundel, M. et al.), mirrored by the Rdatasets project: https://github.com/vincentarelbundock/Rdatasets
-# FinClarity

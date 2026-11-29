@@ -1,0 +1,35 @@
+{
+  "best_model": "random_forest",
+  "model_kind": "tree",
+  "cv_results": {
+    "logistic_regression": {
+      "mean_f1_macro": 0.6470491545034153,
+      "std_f1_macro": 0.009647649424244228
+    },
+    "random_forest": {
+      "mean_f1_macro": 0.6888962604604136,
+      "std_f1_macro": 0.010739860592880032
+    },
+    "xgboost": {
+      "mean_f1_macro": 0.6786192679244556,
+      "std_f1_macro": 0.006293363398146482
+    }
+  },
+  "test_metrics": {
+    "accuracy": 0.7895,
+    "precision_eligible": 0.8838095238095238,
+    "recall_eligible": 0.8539877300613496,
+    "precision_declined": 0.44,
+    "recall_declined": 0.5054054054054054,
+    "f1_macro": 0.6695414986410777,
+    "roc_auc": 0.7954253026032166
+  },
+  "n_train": 8000,
+  "n_test": 2000,
+  "n_features": 106,
+  "class_balance": {
+    "eligible": 8149,
+    "declined": 1851
+  },
+  "trained_at": "2026-10-29 06:14:00"
+}
