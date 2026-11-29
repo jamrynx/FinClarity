@@ -6,23 +6,52 @@
       "mean_f1_macro": 0.6470491545034153,
       "std_f1_macro": 0.009647649424244228
     },
-    "random_forest": {
-      "mean_f1_macro": 0.6888962604604136,
-      "std_f1_macro": 0.010739860592880032
+    "svm_rbf": {
+      "mean_f1_macro": 0.6495539644731002,
+      "std_f1_macro": 0.011604287562578159
     },
-    "xgboost": {
-      "mean_f1_macro": 0.6786192679244556,
-      "std_f1_macro": 0.006293363398146482
+    "random_forest": {
+      "mean_f1_macro": 0.6961035304479464,
+      "std_f1_macro": 0.010939929875886661
     }
   },
   "test_metrics": {
-    "accuracy": 0.7895,
-    "precision_eligible": 0.8838095238095238,
-    "recall_eligible": 0.8539877300613496,
-    "precision_declined": 0.44,
+    "accuracy": 0.8075,
+    "precision_eligible": 0.8864059590316573,
+    "recall_eligible": 0.8760736196319019,
+    "precision_declined": 0.480719794344473,
     "recall_declined": 0.5054054054054054,
-    "f1_macro": 0.6695414986410777,
-    "roc_auc": 0.7954253026032166
+    "f1_macro": 0.6869815632140733,
+    "roc_auc": 0.7976057038633726
+  },
+  "all_candidates_test_metrics": {
+    "logistic_regression": {
+      "accuracy": 0.7135,
+      "precision_eligible": 0.9106449106449106,
+      "recall_eligible": 0.7190184049079754,
+      "precision_declined": 0.3576437587657784,
+      "recall_declined": 0.6891891891891891,
+      "f1_macro": 0.6372397171229501,
+      "roc_auc": 0.769893881611673
+    },
+    "svm_rbf": {
+      "accuracy": 0.7225,
+      "precision_eligible": 0.889210716871832,
+      "recall_eligible": 0.7533742331288343,
+      "precision_declined": 0.3505654281098546,
+      "recall_declined": 0.5864864864864865,
+      "f1_macro": 0.6272514766382382,
+      "roc_auc": 0.7546037141435914
+    },
+    "random_forest": {
+      "accuracy": 0.8075,
+      "precision_eligible": 0.8864059590316573,
+      "recall_eligible": 0.8760736196319019,
+      "precision_declined": 0.480719794344473,
+      "recall_declined": 0.5054054054054054,
+      "f1_macro": 0.6869815632140733,
+      "roc_auc": 0.7976057038633726
+    }
   },
   "n_train": 8000,
   "n_test": 2000,
@@ -31,5 +60,5 @@
     "eligible": 8149,
     "declined": 1851
   },
-  "trained_at": "2026-10-29 06:14:00"
+  "trained_at": "2026-11-29 14:03:22"
 }

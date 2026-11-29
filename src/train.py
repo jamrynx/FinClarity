@@ -1,17 +1,21 @@
 """
 Train and evaluate supervised learning models for FinClarity.
 
-Compares a Logistic Regression baseline against XGBoost and Random Forest
-(both class-imbalance-aware) on the "prime eligibility" target defined in
-prepare_data.py, picks the best by cross-validated macro-F1, evaluates on a
-held-out test set, and saves everything the Streamlit app needs:
+Three candidates, chosen deliberately to span the course's model families:
+Logistic Regression (linear baseline), SVM with an RBF kernel (margin-based,
+kernelized), and Random Forest (tree ensemble). All three are imbalance-aware
+(`class_weight="balanced"`).
+
+Picks the best by cross-validated macro-F1, evaluates on a held-out test
+set, and saves everything the Streamlit app needs:
 
     models/model.pkl              fitted best model
-    models/scaler.pkl             StandardScaler (used for logistic regression;
-                                   saved regardless so app.py always has one)
+    models/scaler.pkl             StandardScaler (logistic regression and SVM
+                                   both need scaled inputs; saved regardless
+                                   so app.py always has one)
     models/feature_columns.pkl    exact column order the model expects
-    models/model_kind.pkl         "linear" or "tree" (tells app.py which SHAP
-                                   explainer to use)
+    models/model_kind.pkl         "linear" / "svm" / "tree" (tells app.py and
+                                   this script which SHAP explainer to use)
     reports/metrics.json          CV + held-out metrics for all candidates
     reports/confusion_matrix.png
     reports/roc_curve.png
@@ -21,6 +25,7 @@ held-out test set, and saves everything the Streamlit app needs:
 """
 import json
 import time
+import warnings
 from pathlib import Path
 
 import joblib
@@ -45,9 +50,13 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.preprocessing import StandardScaler
-from xgboost import XGBClassifier
+from sklearn.svm import SVC
 
 from prepare_data import load_clean_data
+
+# SVC(probability=True) emits a FutureWarning in recent scikit-learn about a
+# future API change; harmless for our purposes, silenced for clean output.
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS_DIR = ROOT / "models"
@@ -57,32 +66,52 @@ REPORTS_DIR.mkdir(exist_ok=True)
 
 RANDOM_STATE = 42
 
+# KernelExplainer settings for the SVM candidate (model-agnostic SHAP — SVM
+# has no closed-form explainer like trees/linear models do). Kept small so a
+# single live prediction in the Streamlit app explains in ~2s.
+SHAP_KERNEL_BACKGROUND = 50
+SHAP_KERNEL_NSAMPLES = 100
 
-def build_candidates(scale_pos_weight: float):
+
+def build_candidates():
     return {
         "logistic_regression": LogisticRegression(
             max_iter=3000, class_weight="balanced", random_state=RANDOM_STATE
         ),
-        "random_forest": RandomForestClassifier(
-            n_estimators=150, max_depth=12, class_weight="balanced", random_state=RANDOM_STATE, n_jobs=-1
+        "svm_rbf": SVC(
+            kernel="rbf", probability=True, class_weight="balanced", random_state=RANDOM_STATE
         ),
-        "xgboost": XGBClassifier(
-            n_estimators=300,
-            max_depth=4,
-            learning_rate=0.05,
-            scale_pos_weight=scale_pos_weight,
-            eval_metric="logloss",
-            random_state=RANDOM_STATE,
-            n_jobs=-1,
+        "random_forest": RandomForestClassifier(
+            n_estimators=300, max_depth=None, min_samples_leaf=3,
+            class_weight="balanced", random_state=RANDOM_STATE, n_jobs=-1
         ),
     }
 
 
 MODEL_KIND = {
     "logistic_regression": "linear",
+    "svm_rbf": "svm",
     "random_forest": "tree",
-    "xgboost": "tree",
 }
+
+# Candidates that need standardized features (not needed by tree ensembles).
+SCALED_KINDS = {"linear", "svm"}
+
+
+def make_explainer(model, model_kind, background):
+    if model_kind == "tree":
+        return shap.TreeExplainer(model)
+    if model_kind == "linear":
+        return shap.LinearExplainer(model, background)
+    # "svm" -- no closed-form explainer; fall back to model-agnostic Kernel SHAP.
+    bg = shap.utils.sample(background, SHAP_KERNEL_BACKGROUND, random_state=RANDOM_STATE)
+    return shap.KernelExplainer(model.predict_proba, bg)
+
+
+def explainer_shap_values(explainer, model_kind, X):
+    if model_kind == "svm":
+        return explainer.shap_values(X, nsamples=SHAP_KERNEL_NSAMPLES, silent=True)
+    return explainer.shap_values(X)
 
 
 def positive_class_shap(sv):
@@ -99,7 +128,7 @@ def positive_class_shap(sv):
 
 def top_factors_for_row(explainer, model_kind, x_row, feature_names, n=5):
     """Return the top-n |SHAP value| features for one row, as plain-language deltas."""
-    raw_sv = explainer.shap_values(x_row.reshape(1, -1))
+    raw_sv = explainer_shap_values(explainer, model_kind, x_row.reshape(1, -1))
     sv = positive_class_shap(raw_sv)[0]
     order = np.argsort(-np.abs(sv))[:n]
     factors = []
@@ -129,43 +158,56 @@ def main():
     X_train_s = scaler.transform(X_train)
     X_test_s = scaler.transform(X_test)
 
-    # XGBoost's scale_pos_weight follows count(negative=0)/count(positive=1).
-    # Our minority class is 0 (declined); this ratio naturally down-weights
-    # the already-majority positive (eligible) class relative to it.
-    scale_pos_weight = (y_train == 0).sum() / max((y_train == 1).sum(), 1)
-
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
-    candidates = build_candidates(scale_pos_weight)
+    candidates = build_candidates()
 
     cv_results = {}
     for name, model in candidates.items():
         print(f"Cross-validating {name}...", flush=True)
-        Xtr = X_train_s if MODEL_KIND[name] == "linear" else X_train
+        Xtr = X_train_s if MODEL_KIND[name] in SCALED_KINDS else X_train
         scores = cross_val_score(model, Xtr, y_train, cv=cv, scoring="f1_macro", n_jobs=1)
         cv_results[name] = {"mean_f1_macro": float(scores.mean()), "std_f1_macro": float(scores.std())}
         print(f"  {name:22s} CV macro-F1 = {scores.mean():.3f} +/- {scores.std():.3f}", flush=True)
 
     best_name = max(cv_results, key=lambda n: cv_results[n]["mean_f1_macro"])
     best_kind = MODEL_KIND[best_name]
-    best_model = candidates[best_name]
     print(f"Best model by CV macro-F1: {best_name} ({best_kind})")
 
-    Xtr_fit = X_train_s if best_kind == "linear" else X_train
-    Xte_fit = X_test_s if best_kind == "linear" else X_test
-    best_model.fit(Xtr_fit, y_train)
+    # Evaluate ALL candidates on the held-out test set. Model *selection* was
+    # already decided above by cross-validated macro-F1 on the training set
+    # only -- this step never influences which model is "best," it just
+    # confirms the CV ranking holds beyond cross-validation and gives every
+    # candidate a reportable, comparable held-out score (surfaced in both the
+    # report and the Streamlit app, not just the winner).
+    all_candidates_test_metrics = {}
+    fitted_models = {}
+    for name, model in candidates.items():
+        kind = MODEL_KIND[name]
+        Xtr = X_train_s if kind in SCALED_KINDS else X_train
+        Xte = X_test_s if kind in SCALED_KINDS else X_test
+        model.fit(Xtr, y_train)
+        fitted_models[name] = model
+        yp = model.predict(Xte)
+        ypr = model.predict_proba(Xte)[:, 1]
+        all_candidates_test_metrics[name] = {
+            "accuracy": float(accuracy_score(y_test, yp)),
+            "precision_eligible": float(precision_score(y_test, yp, pos_label=1)),
+            "recall_eligible": float(recall_score(y_test, yp, pos_label=1)),
+            "precision_declined": float(precision_score(y_test, yp, pos_label=0)),
+            "recall_declined": float(recall_score(y_test, yp, pos_label=0)),
+            "f1_macro": float(f1_score(y_test, yp, average="macro")),
+            "roc_auc": float(roc_auc_score(y_test, ypr)),
+        }
+        print(f"  {name:22s} held-out acc={all_candidates_test_metrics[name]['accuracy']:.4f} "
+              f"macroF1={all_candidates_test_metrics[name]['f1_macro']:.4f}", flush=True)
+
+    best_model = fitted_models[best_name]
+    Xtr_fit = X_train_s if best_kind in SCALED_KINDS else X_train
+    Xte_fit = X_test_s if best_kind in SCALED_KINDS else X_test
     y_pred = best_model.predict(Xte_fit)
     y_prob = best_model.predict_proba(Xte_fit)[:, 1]
-
-    test_metrics = {
-        "accuracy": float(accuracy_score(y_test, y_pred)),
-        "precision_eligible": float(precision_score(y_test, y_pred, pos_label=1)),
-        "recall_eligible": float(recall_score(y_test, y_pred, pos_label=1)),
-        "precision_declined": float(precision_score(y_test, y_pred, pos_label=0)),
-        "recall_declined": float(recall_score(y_test, y_pred, pos_label=0)),
-        "f1_macro": float(f1_score(y_test, y_pred, average="macro")),
-        "roc_auc": float(roc_auc_score(y_test, y_prob)),
-    }
-    print("Held-out test metrics:", json.dumps(test_metrics, indent=2))
+    test_metrics = all_candidates_test_metrics[best_name]
+    print("Held-out test metrics (selected model):", json.dumps(test_metrics, indent=2))
     print(classification_report(y_test, y_pred, target_names=["Declined", "Eligible"]))
 
     cm = confusion_matrix(y_test, y_pred)
@@ -187,17 +229,16 @@ def main():
     # per-sample explanations ----
     print("Computing SHAP values...", flush=True)
     rng = np.random.RandomState(RANDOM_STATE)
-    sample_n = min(80, X_test.shape[0])
+    # KernelExplainer (used for the SVM candidate) is ~2s/row -- a much
+    # smaller subsample keeps this script fast without weakening the
+    # importance ranking meaningfully.
+    max_sample_n = 25 if best_kind == "svm" else 80
+    sample_n = min(max_sample_n, X_test.shape[0])
     sample_idx = rng.choice(X_test.shape[0], size=sample_n, replace=False)
 
-    if best_kind == "tree":
-        explainer = shap.TreeExplainer(best_model)
-        sv_sample = explainer.shap_values(X_test[sample_idx])
-        sv_for_plot = positive_class_shap(sv_sample)
-    else:
-        bg = shap.utils.sample(Xtr_fit, 100, random_state=RANDOM_STATE)
-        explainer = shap.LinearExplainer(best_model, bg)
-        sv_for_plot = positive_class_shap(explainer.shap_values(Xte_fit[sample_idx]))
+    explainer = make_explainer(best_model, best_kind, Xtr_fit)
+    sv_sample = explainer_shap_values(explainer, best_kind, Xte_fit[sample_idx])
+    sv_for_plot = positive_class_shap(sv_sample)
     print("SHAP values computed.", flush=True)
 
     mean_abs_shap = np.abs(sv_for_plot).mean(axis=0)
@@ -247,6 +288,7 @@ def main():
         "model_kind": best_kind,
         "cv_results": cv_results,
         "test_metrics": test_metrics,
+        "all_candidates_test_metrics": all_candidates_test_metrics,
         "n_train": int(X_train.shape[0]),
         "n_test": int(X_test.shape[0]),
         "n_features": int(X.shape[1]),

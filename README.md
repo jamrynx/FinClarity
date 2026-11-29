@@ -1,137 +1,106 @@
-# 💳 FinClarity — Explainable Loan Eligibility Classifier
+# FinClarity
 
-A supervised learning web app that gives a loan eligibility decision **and** a plain-language explanation of exactly which factors drove it. Built for **INT395: Supervised Learning**.
+An explainable loan-eligibility classifier built on a real, non-synthetic dataset, trained with
+supervised learning, and deployed as an interactive Streamlit web application.
 
-[Live demo](#) —
+**CA–INT395 (Supervised Learning), August–December 2026**
+Submitted by **Bryn Charuma (12302639)** and **Tanaka Owen Takaindisa (12402464)**
+Under the guidance of **Dr Abhishek (32884)**
+School of Computing & Artificial Intelligence, Lovely Professional University
 
 ## What it does
 
-Enter an applicant's financial profile (income, debt-to-income, credit history, loan terms) and the app returns an eligibility decision — **Eligible** or **Declined** — with a confidence score and a SHAP-based chart of the top factors that pushed the decision each way. A second tab shows the same breakdown for six pre-computed sample cases (3 approved, 3 declined); a third tab shows full model-evaluation metrics.
+Given an applicant's financial profile, FinClarity predicts whether they would be classified as
+eligible under a prime-only lending policy, and explains *why* in plain language using SHAP —
+live for any profile you enter, and pre-computed for six sample cases.
 
 ## Dataset
 
-**`loans_full_schema`** — 10,000 real LendingClub loans (2018 vintage), distributed via the `openintro` R package and mirrored as CSV by the [Rdatasets project](https://github.com/vincentarelbundock/Rdatasets). Real, non-synthetic applicant financial data: income, debt-to-income, credit history, delinquency record, mortgage accounts, loan terms, and more — 56 original columns.
+`loans_full_schema` — 10,000 real LendingClub loans (2018 vintage), distributed via the
+`openintro` R package and mirrored as CSV by the [Rdatasets project](https://github.com/vincentarelbundock/Rdatasets).
 
-`data/loans_full_schema.csv` is the raw dataset, committed as-is.
+**Target.** LendingClub's own risk grade A/B/C ("prime") = *Eligible*; D–G ("sub-prime") =
+*Declined* under a stricter, prime-only policy. This is a policy choice stated explicitly — it
+is **not** "did this loan default," which this snapshot cannot answer reliably (most loans are
+still "Current").
 
-## What "eligible" means here (and why)
+**Leakage removed.** 14 columns were identified and dropped because they either define the
+target directly (`grade`, `sub_grade`) or are only knowable after LendingClub's own underwriting
+decision or the loan's performance (`interest_rate`, `installment`, `loan_status`, `balance`,
+`paid_total`, `paid_principal`, `paid_interest`, `paid_late_fees`, `initial_listing_status`,
+`disbursement_method`, `rownames`, `emp_title`, `issue_month`, `earliest_credit_line`). Three
+further columns were dropped for 85–86% missingness (joint-application fields). The final
+feature set has 106 engineered columns (106 after one-hot encoding + a derived
+`credit_utilization` ratio + sentinel/has-history flags for "months since X" fields).
 
-LendingClub assigns every originated loan a risk grade (A best .. G worst) from the applicant's financial profile at origination. This project defines:
+## Models compared
 
-- **Eligible** = grade A, B, or C ("prime")
-- **Declined** = grade D, E, F, or G (declined under a *stricter, prime-only* policy)
+Three supervised classifiers, one from each major model family, all imbalance-aware
+(`class_weight="balanced"`):
 
-This is a deliberate, stated policy choice — **not** a claim that this predicts whether a loan will actually default. We checked: 99%+ of the loans in this snapshot are still `"Current"`, with only 7 marked `"Charged Off"` — the dataset is too time-censored for default prediction to mean anything yet. Grade, by contrast, is assigned once, at origination, directly from the applicant's financial profile, which is exactly the kind of label a supervised eligibility classifier needs.
+| Model | Family | CV macro-F1 |
+|---|---|---|
+| Logistic Regression | Linear baseline | 0.647 |
+| SVM (RBF kernel) | Margin-based / kernelized | 0.650 |
+| **Random Forest** | Tree ensemble | **0.696 (selected)** |
 
-### Leakage columns removed
+Selection used 5-fold cross-validated **macro-F1**, not accuracy — with 81.5% of applicants
+labelled eligible, a model that always predicts "eligible" would score 81.5% accuracy while
+catching zero declined applicants.
 
-Every column that either **defines** this target or is only knowable **after** the eligibility decision was made:
+**Held-out test set** (2,000 loans, Random Forest): 80.75% accuracy, macro-F1 0.687, ROC-AUC
+0.798. Per-class: 88.6%/87.6% precision/recall (eligible), 48.1%/50.5% (declined).
 
-| Column(s) | Why it's leakage |
-|---|---|
-| `grade`, `sub_grade` | These literally *are* the target |
-| `interest_rate`, `installment` | Priced directly from grade |
-| `loan_status` | Post-origination repayment outcome |
-| `balance`, `paid_total`, `paid_principal`, `paid_interest`, `paid_late_fees` | Only exist after the loan has been live for a while |
-| `initial_listing_status`, `disbursement_method` | Operational fields set after the decision |
-| `rownames`, `emp_title` | Identifier / free text, not modeled |
+## Explainability
 
-Also dropped: `annual_income_joint`, `verification_income_joint`, `debt_to_income_joint` (85%+ missing — too sparse to impute meaningfully; `application_type` already captures individual vs. joint).
-
-All of this logic lives in one place: `src/prepare_data.py`.
-
-## Methodology
-
-1. **Target** — built from `grade` as described above (81.5% eligible / 18.5% declined — imbalanced, not catastrophically so).
-2. **Feature engineering** — `credit_utilization` derived from utilized/limit; "months since X" columns (`months_since_last_delinq`, `months_since_90d_late`) get a sentinel value **plus** a `has_*` binary flag, since `NaN` here means "never happened," not "unknown"; categoricals one-hot encoded → 106 final features.
-3. **Split** — stratified 80/20 train/test.
-4. **Model selection** — three supervised classifiers, each imbalance-aware, compared by 5-fold cross-validated **macro-F1** (deliberately not accuracy — see below): Logistic Regression (`class_weight="balanced"`), Random Forest (`class_weight="balanced"`), XGBoost (`scale_pos_weight` tuned to the minority class).
-5. **Final fit + evaluation** — winner refit on the full training set, scored once on the held-out test set.
-6. **Explainability** — SHAP (`TreeExplainer` for tree models, `LinearExplainer` for logistic regression) computes per-prediction factor attributions, both live in the app and pre-computed for six sample cases.
-
-Re-run the whole pipeline any time with:
-
-```bash
-cd src && python train.py
-```
-
-### Why macro-F1, not accuracy
-
-81.5% of applicants are "eligible" in this data. A model that predicts "eligible" for *everyone* would score 81.5% accuracy while catching zero declined applicants — useless for an eligibility tool. Macro-F1 weighs both classes equally, so it actually penalizes that failure mode. The **Model performance** tab in the app surfaces this directly: recall on "Declined" is meaningfully lower than on "Eligible," which is the honest, visible cost of the class imbalance, not a bug to hide.
-
-### Results (held-out test set, this run)
-
-| Metric | Score |
-|---|---|
-| Best model | Random Forest |
-| Accuracy | 79.0% |
-| Macro-F1 | 0.67 |
-| ROC-AUC | 0.80 |
-| Precision / Recall (Eligible) | 88.4% / 85.4% |
-| Precision / Recall (Declined) | 44.0% / 50.5% |
-
-Numbers will shift slightly if you change the random seed or retrain — `reports/metrics.json` (regenerated by `train.py`) is always the source of truth, not this table.
+Every prediction — live or pre-computed — is explained with SHAP:
+`TreeExplainer` for the Random Forest, `LinearExplainer` for Logistic Regression, and
+model-agnostic `KernelExplainer` for the SVM (whichever ends up selected by cross-validation).
 
 ## Project structure
 
 ```
 finclarity-loan-eligibility/
-├── app.py                       # Streamlit UI
-├── src/
-│   ├── prepare_data.py          # leakage removal, feature engineering, target
-│   └── train.py                 # trains, compares, evaluates, explains, saves
-├── data/loans_full_schema.csv   # raw dataset (real, openintro/Rdatasets)
-├── models/                      # model.pkl, feature_columns.pkl, model_kind.pkl, scaler.pkl
-├── reports/                     # metrics.json, confusion_matrix.png, roc_curve.png,
-│                                 # feature_importance.png, sample_explanations.json
+├── app.py                  # Streamlit app (4 tabs)
 ├── requirements.txt
 ├── Dockerfile
 ├── .streamlit/config.toml
-└── README.md
+├── data/loans_full_schema.csv
+├── src/
+│   ├── prepare_data.py     # leakage removal, feature engineering
+│   └── train.py            # trains + compares 3 models, saves artifacts
+├── models/                 # fitted model, scaler, feature columns, model kind
+└── reports/                # metrics.json, confusion matrix, ROC curve, SHAP plots
 ```
 
-## Run locally
+## Running locally
 
 ```bash
 pip install -r requirements.txt
-cd src && python train.py   # trains + saves model artifacts (only needed once, or after changes)
-cd ..
-streamlit run app.py
+python -m streamlit run app.py      # or: streamlit run app.py, if Scripts/ is on PATH
 ```
 
-Open the URL Streamlit prints (defaults to `http://localhost:8501`).
-
-## Deploy
-
-### Option A — Streamlit Community Cloud (free, simplest)
-
-1. Push this repo to GitHub (public or private).
-2. Go to [share.streamlit.io](https://share.streamlit.io), sign in with GitHub.
-3. Click **New app**, pick this repo/branch, set the main file path to `app.py`.
-4. Deploy. The committed `models/` and `reports/` artifacts mean no training step is needed at deploy time.
-
-### Option B — Hugging Face Spaces (Docker)
-
-1. Create a new Space, SDK = **Docker**.
-2. Push this repo's contents to the Space's git remote (the included `Dockerfile` just works).
-3. If the Space requires port 7860 instead of 8501, adjust the `EXPOSE`/`ENTRYPOINT` port in `Dockerfile` (or add `--server.port=7860`).
-
-### Option C — Any Docker host (Render, Fly.io, Railway, etc.)
+To retrain from scratch (regenerates everything under `models/` and `reports/`):
 
 ```bash
-docker build -t finclarity .
-docker run -p 8501:8501 finclarity
+cd src
+python prepare_data.py   # sanity-check the cleaned dataset
+python train.py          # trains, evaluates, saves model + SHAP artifacts
 ```
 
-Point the host at this repo with the Dockerfile as the build method.
+## Deployment
 
-## Why this project fits a Supervised Learning course
+The app reads only committed artifacts (`models/*.pkl`, `reports/*`) — it never retrains at
+runtime, so it deploys as-is to:
 
-- Real, labeled, non-synthetic financial data with a genuine, non-trivial leakage problem — `interest_rate`, `installment`, and `loan_status` are tempting, high-signal-looking columns that have to be reasoned about and removed, not just an "obviously drop the ID column" exercise.
-- A meaningfully imbalanced binary classification task that forces metrics beyond accuracy and surfaces a real precision/recall trade-off.
-- Explainability (SHAP) as a first-class deliverable matching the brief's explicit requirement, not a bolted-on afterthought.
-- Ships as a deployed, usable app — no external API keys or GPU required.
+- **Streamlit Community Cloud** — point it at this repo's `app.py`.
+- **Hugging Face Spaces (Docker)** — push this repo to a Space with the Docker SDK; the
+  included `Dockerfile` runs as-is.
+- **Any generic Docker host** — `docker build -t finclarity . && docker run -p 8501:8501 finclarity`.
 
-## Citation
+## Disclaimer
 
-`loans_full_schema` dataset, distributed via the `openintro` R package (Çetinkaya-Rundel, M. et al.), mirrored by the Rdatasets project: https://github.com/vincentarelbundock/Rdatasets
+This is an academic project. The "eligibility" label is a policy-defined simplification of
+LendingClub's own risk grade, not a real underwriting outcome, and the model has not been
+audited for fairness. It should not be used to make an actual credit decision about a real
+person.
