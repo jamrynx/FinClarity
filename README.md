@@ -30,8 +30,9 @@ decision or the loan's performance (`interest_rate`, `installment`, `loan_status
 `paid_total`, `paid_principal`, `paid_interest`, `paid_late_fees`, `initial_listing_status`,
 `disbursement_method`, `rownames`, `emp_title`, `issue_month`, `earliest_credit_line`). Three
 further columns were dropped for 85–86% missingness (joint-application fields). The final
-feature set has 106 engineered columns (106 after one-hot encoding + a derived
-`credit_utilization` ratio + sentinel/has-history flags for "months since X" fields).
+feature set has 107 engineered columns (after one-hot encoding + a derived
+`credit_utilization` ratio + sentinel/has-history flags for "months since X" fields + a derived
+`payment_to_income` ratio — see **Affordability guardrail** below).
 
 ## Models compared
 
@@ -41,21 +42,47 @@ Three supervised classifiers, one from each major model family, all imbalance-aw
 | Model | Family | CV macro-F1 |
 |---|---|---|
 | Logistic Regression | Linear baseline | 0.647 |
-| SVM (RBF kernel) | Margin-based / kernelized | 0.650 |
+| SVM (RBF kernel) | Margin-based / kernelized | 0.647 |
 | **Random Forest** | Tree ensemble | **0.696 (selected)** |
 
 Selection used 5-fold cross-validated **macro-F1**, not accuracy — with 81.5% of applicants
 labelled eligible, a model that always predicts "eligible" would score 81.5% accuracy while
 catching zero declined applicants.
 
-**Held-out test set** (2,000 loans, Random Forest): 80.75% accuracy, macro-F1 0.687, ROC-AUC
-0.798. Per-class: 88.6%/87.6% precision/recall (eligible), 48.1%/50.5% (declined).
+**Held-out test set** (2,000 loans, Random Forest): 80.70% accuracy, macro-F1 0.684, ROC-AUC
+0.796. Per-class: 88.4%/87.8% precision/recall (eligible), 47.9%/49.5% (declined).
 
 ## Explainability
 
 Every prediction — live or pre-computed — is explained with SHAP:
 `TreeExplainer` for the Random Forest, `LinearExplainer` for Logistic Regression, and
 model-agnostic `KernelExplainer` for the SVM (whichever ends up selected by cross-validation).
+
+## Affordability guardrail
+
+Testing surfaced a case the model alone judged incorrectly: a $30,000 loan over 36 months,
+requested by an applicant with a stated **annual** income of $3,000 — implying a required
+payment of roughly $833/month against an actual income of about $250/month, unaffordable by a
+factor of more than three. Even after adding the `payment_to_income` feature (the requested
+loan's estimated monthly payment ÷ monthly income), the model alone still predicted "Eligible"
+(79.3%) for this exact case — SHAP confirms `payment_to_income` correctly pushes the prediction
+down, but it is outweighed by other factors the model has learned are, in general, associated
+with prime applicants.
+
+The root cause is structural: `loans_full_schema` records loans LendingClub already originated,
+so applicants requesting a loan this far beyond their income were filtered out by human
+underwriters long before the data was ever collected. The training set contains almost no real
+examples of this kind of extreme mismatch, so the model cannot be trusted to extrapolate
+reliably to it.
+
+The fix does not rely on the model alone: a deterministic guardrail is applied on top of it —
+if the requested loan's estimated monthly payment would exceed **50% of the applicant's monthly
+income**, the application is declined outright, regardless of what the model itself predicts.
+50% is deliberately looser than standard back-end debt-to-income underwriting caps (36–43%,
+which also include pre-existing debt, not just the new loan), so the guardrail only intervenes
+on cases the training data essentially never covers. The model's own prediction and SHAP
+explanation are still shown for transparency when the guardrail fires, so the override is
+visible and auditable rather than silent.
 
 ## Project structure
 

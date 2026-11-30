@@ -2,36 +2,36 @@
   {
     "true_label": "Eligible",
     "predicted_label": "Eligible",
-    "probability_eligible": 0.6006391620882668,
+    "probability_eligible": 0.6411471856177229,
     "top_factors": [
-      {
-        "feature": "debt_to_income",
-        "value": 28.13,
-        "shap": -0.055653604875379105,
-        "direction": "decreases eligibility"
-      },
-      {
-        "feature": "term_36",
-        "value": 1.0,
-        "shap": 0.04406790277168374,
-        "direction": "increases eligibility"
-      },
       {
         "feature": "term_60",
         "value": 0.0,
-        "shap": 0.04322042590722252,
+        "shap": 0.05151703867260825,
         "direction": "increases eligibility"
+      },
+      {
+        "feature": "debt_to_income",
+        "value": 28.13,
+        "shap": -0.04626123002340079,
+        "direction": "decreases eligibility"
       },
       {
         "feature": "credit_utilization",
         "value": 0.3767924528301887,
-        "shap": 0.042429935744154205,
+        "shap": 0.04502761622219994,
+        "direction": "increases eligibility"
+      },
+      {
+        "feature": "term_36",
+        "value": 1.0,
+        "shap": 0.04047409440950959,
         "direction": "increases eligibility"
       },
       {
         "feature": "total_debit_limit",
         "value": 9800.0,
-        "shap": -0.040148131443781696,
+        "shap": -0.03643918899848197,
         "direction": "decreases eligibility"
       }
     ]
@@ -39,36 +39,36 @@
   {
     "true_label": "Eligible",
     "predicted_label": "Eligible",
-    "probability_eligible": 0.5709213300035096,
+    "probability_eligible": 0.5601290665768375,
     "top_factors": [
       {
         "feature": "total_debit_limit",
         "value": 108600.0,
-        "shap": 0.10705721091137307,
+        "shap": 0.11138652635295011,
         "direction": "increases eligibility"
       },
       {
         "feature": "verified_income_Verified",
         "value": 1.0,
-        "shap": -0.08901121861511557,
+        "shap": -0.0799529765099338,
         "direction": "decreases eligibility"
       },
       {
         "feature": "term_60",
         "value": 1.0,
-        "shap": -0.06604696638070606,
+        "shap": -0.06593312452497534,
         "direction": "decreases eligibility"
       },
       {
         "feature": "term_36",
         "value": 0.0,
-        "shap": -0.05081834834591401,
+        "shap": -0.05588490167837015,
         "direction": "decreases eligibility"
       },
       {
         "feature": "credit_utilization",
         "value": 0.18871303495989714,
-        "shap": 0.03753506286070964,
+        "shap": 0.03926823860307097,
         "direction": "increases eligibility"
       }
     ]
@@ -76,36 +76,36 @@
   {
     "true_label": "Eligible",
     "predicted_label": "Eligible",
-    "probability_eligible": 0.9754231000481,
+    "probability_eligible": 0.964173450410043,
     "top_factors": [
       {
         "feature": "total_debit_limit",
         "value": 50600.0,
-        "shap": 0.055825835196246044,
+        "shap": 0.05890691913029988,
         "direction": "increases eligibility"
       },
       {
         "feature": "credit_utilization",
         "value": 0.085609568387984,
-        "shap": 0.05066896240753039,
+        "shap": 0.05372952985995095,
+        "direction": "increases eligibility"
+      },
+      {
+        "feature": "term_60",
+        "value": 0.0,
+        "shap": 0.041394854891227725,
         "direction": "increases eligibility"
       },
       {
         "feature": "debt_to_income",
         "value": 4.7,
-        "shap": 0.0447969436880846,
-        "direction": "increases eligibility"
-      },
-      {
-        "feature": "term_60",
-        "value": 0.0,
-        "shap": 0.036581959421045904,
+        "shap": 0.04077119540106438,
         "direction": "increases eligibility"
       },
       {
         "feature": "term_36",
         "value": 1.0,
-        "shap": 0.03308724974583032,
+        "shap": 0.032393502493757616,
         "direction": "increases eligibility"
       }
     ]
@@ -113,110 +113,110 @@
   {
     "true_label": "Declined",
     "predicted_label": "Declined",
-    "probability_eligible": 0.4924530014786772,
+    "probability_eligible": 0.2536688026997373,
     "top_factors": [
-      {
-        "feature": "verified_income_Verified",
-        "value": 1.0,
-        "shap": -0.11175305350228494,
-        "direction": "decreases eligibility"
-      },
-      {
-        "feature": "debt_to_income",
-        "value": 30.51,
-        "shap": -0.07502931500490528,
-        "direction": "decreases eligibility"
-      },
-      {
-        "feature": "term_60",
-        "value": 0.0,
-        "shap": 0.05669885958713307,
-        "direction": "increases eligibility"
-      },
-      {
-        "feature": "term_36",
-        "value": 1.0,
-        "shap": 0.049581601048801,
-        "direction": "increases eligibility"
-      },
-      {
-        "feature": "credit_utilization",
-        "value": 0.4448798869524258,
-        "shap": 0.02761211636378081,
-        "direction": "increases eligibility"
-      }
-    ]
-  },
-  {
-    "true_label": "Declined",
-    "predicted_label": "Declined",
-    "probability_eligible": 0.23651660455914816,
-    "top_factors": [
-      {
-        "feature": "verified_income_Verified",
-        "value": 1.0,
-        "shap": -0.06875603058015003,
-        "direction": "decreases eligibility"
-      },
       {
         "feature": "term_60",
         "value": 1.0,
-        "shap": -0.06500879338275758,
+        "shap": -0.07383328638058834,
         "direction": "decreases eligibility"
       },
       {
-        "feature": "term_36",
-        "value": 0.0,
-        "shap": -0.05856651464166198,
+        "feature": "verified_income_Verified",
+        "value": 1.0,
+        "shap": -0.06623683029121682,
         "direction": "decreases eligibility"
       },
       {
         "feature": "total_debit_limit",
         "value": 1800.0,
-        "shap": -0.053195446197820045,
+        "shap": -0.056372465165901275,
         "direction": "decreases eligibility"
       },
       {
-        "feature": "debt_to_income",
-        "value": 28.62,
-        "shap": -0.03611002172323489,
+        "feature": "term_36",
+        "value": 0.0,
+        "shap": -0.0514339179463377,
         "direction": "decreases eligibility"
+      },
+      {
+        "feature": "credit_utilization",
+        "value": 0.3089060626517678,
+        "shap": 0.033042465675827006,
+        "direction": "increases eligibility"
       }
     ]
   },
   {
     "true_label": "Declined",
     "predicted_label": "Declined",
-    "probability_eligible": 0.27169059383781813,
+    "probability_eligible": 0.2512822533492604,
     "top_factors": [
       {
         "feature": "term_60",
         "value": 1.0,
-        "shap": -0.07555183638231942,
+        "shap": -0.07544321295670783,
         "direction": "decreases eligibility"
       },
       {
         "feature": "term_36",
         "value": 0.0,
-        "shap": -0.06882395641198606,
+        "shap": -0.06602835217458836,
         "direction": "decreases eligibility"
       },
       {
         "feature": "verified_income_Verified",
         "value": 1.0,
-        "shap": -0.058852905851580525,
+        "shap": -0.0601000757007482,
         "direction": "decreases eligibility"
       },
       {
         "feature": "debt_to_income",
         "value": 25.75,
-        "shap": -0.03649699416553522,
+        "shap": -0.031859896324695054,
         "direction": "decreases eligibility"
       },
       {
-        "feature": "inquiries_last_12m",
-        "value": 7.0,
-        "shap": -0.023148915671555435,
+        "feature": "credit_utilization",
+        "value": 0.2711985984254022,
+        "shap": 0.021252504071769044,
+        "direction": "increases eligibility"
+      }
+    ]
+  },
+  {
+    "true_label": "Declined",
+    "predicted_label": "Declined",
+    "probability_eligible": 0.46387167354417935,
+    "top_factors": [
+      {
+        "feature": "term_60",
+        "value": 1.0,
+        "shap": -0.0617707115932721,
+        "direction": "decreases eligibility"
+      },
+      {
+        "feature": "credit_utilization",
+        "value": 0.1506899778068062,
+        "shap": 0.05236577823484461,
+        "direction": "increases eligibility"
+      },
+      {
+        "feature": "total_credit_limit",
+        "value": 442478.0,
+        "shap": 0.05018053358990049,
+        "direction": "increases eligibility"
+      },
+      {
+        "feature": "term_36",
+        "value": 0.0,
+        "shap": -0.04591494779534572,
+        "direction": "decreases eligibility"
+      },
+      {
+        "feature": "verified_income_Verified",
+        "value": 1.0,
+        "shap": -0.044260546004264566,
         "direction": "decreases eligibility"
       }
     ]

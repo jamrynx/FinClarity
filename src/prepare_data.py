@@ -86,6 +86,23 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
         0.0,
     )
 
+    # Requested-loan affordability signal: estimated monthly payment (principal-only
+    # amortization proxy, since interest_rate is a dropped leakage column) divided by
+    # monthly income. Without this, the model only ever sees general creditworthiness
+    # (debt_to_income on EXISTING debt, utilization, etc.) and has no signal for
+    # whether this specific applicant can plausibly afford THIS specific requested
+    # loan. Clipped to [0, 2.0] (i.e. up to 200% of monthly income) so the rare
+    # near-zero-income outliers don't distort StandardScaler's fit for the linear/
+    # kernel candidates -- 99.9% of real applications fall under a ratio of 1.0, so
+    # the clip only affects pathological cases, not normal variation. Random Forest
+    # is insensitive to the clip either way.
+    monthly_payment_est = df["loan_amount"] / df["term"]
+    df["payment_to_income"] = np.where(
+        df["annual_income"] > 0,
+        np.clip(monthly_payment_est / (df["annual_income"] / 12), 0, 2.0),
+        2.0,  # zero/invalid income -> treat as maximally unaffordable (clip ceiling)
+    )
+
     # Sentinel-impute "months since X" columns + add has-history flags
     for col in SENTINEL_COLUMNS:
         flag_col = f"has_{col}"
